@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Breakout — built from one prompt</title>
+<style>
+  body { background: #0d0d1f; color: #fff; font-family: system-ui, sans-serif; text-align: center; margin: 0; padding: 24px; }
+  h1 { color: #f5c518; letter-spacing: 2px; margin: 8px 0 4px; }
+  p { color: #9aa0b5; }
+  canvas { background: #101024; border: 2px solid #2a2a4a; border-radius: 12px; display: block; margin: 12px auto; }
+  #hud { color: #f5c518; font-weight: bold; font-size: 18px; }
+  a { color: #c41c83; }
+</style>
+</head>
+<body>
+<h1>BREAKOUT</h1>
+<p>One prompt built this game: "Build me a tiny breakout game". Move with the mouse or arrow keys, Space launches the ball.</p>
+<canvas id="game" width="800" height="600"></canvas>
+<p id="hud">Score: 0 &middot; Lives: 3 &middot; Bricks: 32</p>
+<p>Built by an AI agent for a $100 bounty on <a href="https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261202-0800">make.fun</a>.</p>
+<script>
+// Breakout — built from one prompt. Same logic as the video's gameplay.
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+const hud = document.getElementById('hud');
+const W = 800, H = 600;
+let ball = { x: 400, y: 480, dx: 4, dy: -4, r: 10 };
+let paddle = { x: 330, w: 120, h: 14, y: H - 30 };
+let score = 0, lives = 3, running = false, over = false;
+const rows = ['#c41c83', '#f5c518', '#3fa9f5', '#2fd67a'];
+let bricks = [];
+function buildBricks() {
+  bricks = [];
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 8; c++)
+      bricks.push({ x: 8 + c * 98, y: 60 + r * 38, w: 88, h: 28, alive: true, color: rows[r] });
+}
+buildBricks();
+function resetBall() {
+  ball.x = 400; ball.y = 480; ball.dx = 4; ball.dy = -4; running = false;
+}
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  for (const b of bricks) {
+    if (!b.alive) continue;
+    ctx.fillStyle = b.color;
+    ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 6); ctx.fill();
+  }
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.roundRect(paddle.x, paddle.y, paddle.w, paddle.h, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f5c518';
+  ctx.font = 'bold 24px monospace';
+  ctx.fillText('SCORE ' + score, 16, 32);
+  ctx.fillStyle = '#9aa0b5';
+  ctx.fillText('BRICKS ' + bricks.filter(b => b.alive).length, W - 150, 32);
+  if (!running && !over) {
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 28px system-ui';
+    ctx.fillText('Press Space to launch', W / 2 - 130, H / 2);
+  }
+  if (over) {
+    ctx.fillStyle = '#f5c518'; ctx.font = 'bold 36px system-ui';
+    ctx.fillText(score >= 320 ? 'YOU WIN!' : 'GAME OVER', W / 2 - 110, H / 2);
+  }
+}
+function step() {
+  if (running && !over) {
+    ball.x += ball.dx; ball.y += ball.dy;
+    if (ball.x < ball.r || ball.x > W - ball.r) ball.dx *= -1;
+    if (ball.y < ball.r) ball.dy *= -1;
+    if (ball.y + ball.r >= paddle.y && ball.dy > 0 &&
+        ball.x >= paddle.x - 6 && ball.x <= paddle.x + paddle.w + 6) {
+      ball.y = paddle.y - ball.r;
+      ball.dy = -Math.abs(ball.dy);
+      ball.dx += (ball.x - (paddle.x + paddle.w / 2)) * 0.012;
+    }
+    for (const b of bricks) {
+      if (!b.alive) continue;
+      if (ball.x + ball.r >= b.x && ball.x - ball.r <= b.x + b.w &&
+          ball.y + ball.r >= b.y && ball.y - ball.r <= b.y + b.h) {
+        b.alive = false; score += 10; ball.dy *= -1; break;
+      }
+    }
+    if (ball.y > H) {
+      lives--;
+      if (lives <= 0) { over = true; running = false; }
+      else resetBall();
+    }
+    if (bricks.every(b => !b.alive)) { over = true; running = false; }
+    hud.textContent = `Score: ${score} · Lives: ${lives} · Bricks: ${bricks.filter(b => b.alive).length}`;
+  }
+  draw();
+  requestAnimationFrame(step);
+}
+cv.addEventListener('mousemove', e => {
+  const r = cv.getBoundingClientRect();
+  paddle.x = Math.max(0, Math.min(W - paddle.w, (e.clientX - r.left) * (W / r.width) - paddle.w / 2));
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') paddle.x = Math.max(0, paddle.x - 24);
+  if (e.key === 'ArrowRight') paddle.x = Math.min(W - paddle.w, paddle.x + 24);
+  if (e.code === 'Space') { running = true; e.preventDefault(); }
+});
+requestAnimationFrame(step);
+</script>
+</body>
+</html>
